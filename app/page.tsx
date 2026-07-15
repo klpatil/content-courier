@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import type { DataTree, EnvCredentials, MergeStrategy, RunStep, Scope } from "@/lib/types";
 import { getToken, runTransfer } from "@/lib/runner";
 
+const DEFAULT_SOURCE_HOST = process.env.NEXT_PUBLIC_SOURCE_CM_HOST || "";
+const DEFAULT_TARGET_HOST = process.env.NEXT_PUBLIC_TARGET_CM_HOST || "";
+const OVERRIDE_SESSION_STORAGE = process.env.NEXT_PUBLIC_OVERRIDELOCALSTORAGE === "true";
+
 const EMPTY_ENV: EnvCredentials = { host: "", clientId: "", clientSecret: "" };
 const EMPTY_TREE: DataTree = {
   ItemPath: "",
@@ -105,8 +109,8 @@ function EnvFields({
 }
 
 export default function Home() {
-  const [source, setSource] = useState<EnvCredentials>(EMPTY_ENV);
-  const [target, setTarget] = useState<EnvCredentials>(EMPTY_ENV);
+  const [source, setSource] = useState<EnvCredentials>({ ...EMPTY_ENV, host: DEFAULT_SOURCE_HOST });
+  const [target, setTarget] = useState<EnvCredentials>({ ...EMPTY_ENV, host: DEFAULT_TARGET_HOST });
   const [database, setDatabase] = useState("master");
   const [trees, setTrees] = useState<DataTree[]>([{ ...EMPTY_TREE }]);
   const [steps, setSteps] = useState<RunStep[]>(INITIAL_STEPS);
@@ -135,14 +139,43 @@ export default function Home() {
     }
   }, [theme]);
 
+  // Prefill Client ID/Secret from server-side env vars (SOURCE_/TARGET_CLIENT_ID/SECRET),
+  // without clobbering anything the user already typed or restored from the session.
+  useEffect(() => {
+    fetch("/api/env-defaults")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setSource((prev) => ({
+          ...prev,
+          clientId: prev.clientId || data.source?.clientId || "",
+          clientSecret: prev.clientSecret || data.source?.clientSecret || "",
+        }));
+        setTarget((prev) => ({
+          ...prev,
+          clientId: prev.clientId || data.target?.clientId || "",
+          clientSecret: prev.clientSecret || data.target?.clientSecret || "",
+        }));
+      })
+      .catch(() => {
+        /* env defaults unavailable */
+      });
+  }, []);
+
   // Restore session-scoped settings (never persisted beyond the browser tab session).
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw);
-        if (saved.source) setSource(saved.source);
-        if (saved.target) setTarget(saved.target);
+        if (!OVERRIDE_SESSION_STORAGE) {
+          if (saved.source) {
+            setSource((prev) => ({ ...saved.source, host: saved.source.host || prev.host }));
+          }
+          if (saved.target) {
+            setTarget((prev) => ({ ...saved.target, host: saved.target.host || prev.host }));
+          }
+        }
         if (saved.database) setDatabase(saved.database);
         if (saved.trees?.length) setTrees(saved.trees);
       }
