@@ -38,3 +38,8 @@ export interface RunStep {
   state: StepState;
   detail?: string;
 }
+
+/** Where the transfer lands. "local" = SitecoreAI local containers (target-only). */
+export type TargetKind = "cloud" | "local";
+
+export type AuthMethod = "clientCredentials" | "deviceCode" | "bearerToken";
