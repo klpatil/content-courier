@@ -1,4 +1,14 @@
-import { bearer, jsonError, normalizeHost, upstreamError } from "@/lib/server";
+import {
+  bearer,
+  discardBody,
+  fetchFailed,
+  jsonError,
+  LONG_UPSTREAM_TIMEOUT_MS,
+  resolveTarget,
+  upstreamError,
+  type ResolvedTarget,
+} from "@/lib/server";
+import type { TargetKind } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -6,10 +16,16 @@ export const maxDuration = 60;
 /**
  * Consumes the assembled .raif file into the TARGET environment's content
  * tree via the Item Transfer API. This is the moment content actually lands.
- * Body: { targetHost, targetToken, database, blobName }
+ * Body: { targetHost, targetKind?, targetToken, database, blobName }
  */
 export async function POST(req: Request) {
-  let body: { targetHost?: string; targetToken?: string; database?: string; blobName?: string };
+  let body: {
+    targetHost?: string;
+    targetKind?: TargetKind;
+    targetToken?: string;
+    database?: string;
+    blobName?: string;
+  };
   try {
     body = await req.json();
   } catch {
@@ -21,20 +37,33 @@ export async function POST(req: Request) {
     return jsonError("targetHost, targetToken and blobName are required", 400);
   }
 
-  let origin: string;
+  let target: ResolvedTarget;
   try {
-    origin = normalizeHost(targetHost);
+    target = await resolveTarget(body.targetKind, targetHost);
   } catch (e) {
     return jsonError((e as Error).message, 400);
   }
 
-  const res = await fetch(
-    `${origin}/sitecore/shell/api/v3/ItemsTransfer/transfers/databases/${encodeURIComponent(
-      database
-    )}/sources?blobName=${encodeURIComponent(blobName)}`,
-    { method: "POST", headers: bearer(targetToken), cache: "no-store" }
-  );
+  let res: Response;
+  try {
+    res = await target.fetch(
+      `${target.origin}/sitecore/shell/api/v3/ItemsTransfer/transfers/databases/${encodeURIComponent(
+        database
+      )}/sources?blobName=${encodeURIComponent(blobName)}`,
+      {
+        method: "POST",
+        headers: bearer(targetToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(LONG_UPSTREAM_TIMEOUT_MS),
+      }
+    );
+  } catch (e) {
+    // Not retried: the CM may still be consuming. Verify polling reports the real outcome.
+    return fetchFailed(e, "Consume .raif file");
+  }
   if (!res.ok) return upstreamError(res, "Consume .raif file");
 
-  return Response.json({ ok: true, location: res.headers.get("location") });
+  const location = res.headers.get("location");
+  await discardBody(res);
+  return Response.json({ ok: true, location });
 }
