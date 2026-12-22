@@ -8,7 +8,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:import": "tsc lib/importPaths.ts lib/importPaths.test.ts --outDir .test-build --module commonjs --target ES2020 --skipLibCheck --moduleResolution node && node .test-build/importPaths.test.js",
+    "test:local": "tsc lib/localHost.ts lib/localHost.test.ts lib/isMedia.ts lib/isMedia.test.ts lib/sourceExtract.ts lib/sourceExtract.test.ts lib/cliPush.ts lib/cliPush.test.ts lib/scsYaml.ts lib/scsYaml.test.ts lib/runner.ts lib/runner.test.ts --outDir .test-build --module commonjs --target ES2020 --skipLibCheck --moduleResolution node && node .test-build/localHost.test.js && node .test-build/isMedia.test.js && node .test-build/sourceExtract.test.js && node .test-build/cliPush.test.js && node .test-build/scsYaml.test.js && node .test-build/runner.test.js"
   },
   "dependencies": {
     "next": "^15.3.3",
