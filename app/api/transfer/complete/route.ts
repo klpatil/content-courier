@@ -1,15 +1,30 @@
-import { bearer, jsonError, normalizeHost, upstreamError } from "@/lib/server";
+import {
+  bearer,
+  fetchFailed,
+  jsonError,
+  LONG_UPSTREAM_TIMEOUT_MS,
+  resolveTarget,
+  upstreamError,
+  type ResolvedTarget,
+} from "@/lib/server";
+import type { TargetKind } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 /**
  * Marks a chunk set complete on the TARGET environment, which assembles the
  * uploaded chunks into a .raif file.
- * Body: { targetHost, targetToken, transferId, chunkSetId }
+ * Body: { targetHost, targetKind?, targetToken, transferId, chunkSetId }
  * Returns: { fileName: string }
  */
 export async function POST(req: Request) {
-  let body: { targetHost?: string; targetToken?: string; transferId?: string; chunkSetId?: string };
+  let body: {
+    targetHost?: string;
+    targetKind?: TargetKind;
+    targetToken?: string;
+    transferId?: string;
+    chunkSetId?: string;
+  };
   try {
     body = await req.json();
   } catch {
@@ -20,19 +35,29 @@ export async function POST(req: Request) {
     return jsonError("targetHost, targetToken, transferId and chunkSetId are required", 400);
   }
 
-  let origin: string;
+  let target: ResolvedTarget;
   try {
-    origin = normalizeHost(targetHost);
+    target = await resolveTarget(body.targetKind, targetHost);
   } catch (e) {
     return jsonError((e as Error).message, 400);
   }
 
-  const res = await fetch(
-    `${origin}/sitecore/api/content/transfer/v1/transfers/${encodeURIComponent(
-      transferId
-    )}/chunksets/${encodeURIComponent(chunkSetId)}/complete`,
-    { method: "POST", headers: bearer(targetToken), cache: "no-store" }
-  );
+  let res: Response;
+  try {
+    res = await target.fetch(
+      `${target.origin}/sitecore/api/content/transfer/v1/transfers/${encodeURIComponent(
+        transferId
+      )}/chunksets/${encodeURIComponent(chunkSetId)}/complete`,
+      {
+        method: "POST",
+        headers: bearer(targetToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(LONG_UPSTREAM_TIMEOUT_MS),
+      }
+    );
+  } catch (e) {
+    return fetchFailed(e, "Complete chunk set");
+  }
   if (!res.ok) return upstreamError(res, "Complete chunk set");
 
   const data = await res.json().catch(() => ({}));

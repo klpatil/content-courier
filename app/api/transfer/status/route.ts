@@ -1,4 +1,12 @@
-import { bearer, jsonError, normalizeHost, upstreamError } from "@/lib/server";
+import {
+  bearer,
+  discardBody,
+  fetchFailed,
+  jsonError,
+  normalizeHost,
+  upstreamError,
+  UPSTREAM_TIMEOUT_MS,
+} from "@/lib/server";
 
 export const runtime = "nodejs";
 
@@ -30,12 +38,20 @@ export async function POST(req: Request) {
     return jsonError((e as Error).message, 400);
   }
 
-  const res = await fetch(
-    `${origin}/sitecore/api/content/transfer/v1/transfers/${encodeURIComponent(transferId)}/status`,
-    { headers: bearer(token), cache: "no-store" }
-  );
+  let res: Response;
+  try {
+    res = await fetch(
+      `${origin}/sitecore/api/content/transfer/v1/transfers/${encodeURIComponent(transferId)}/status`,
+      { headers: bearer(token), cache: "no-store", signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
+    );
+  } catch (e) {
+    return fetchFailed(e, "Transfer status");
+  }
 
-  if (res.status === 404) return Response.json({ State: "NotFoundYet" });
+  if (res.status === 404) {
+    await discardBody(res); // early polls hit this repeatedly; free the socket for reuse
+    return Response.json({ State: "NotFoundYet" });
+  }
   if (!res.ok) return upstreamError(res, "Transfer status");
   return Response.json(await res.json());
 }

@@ -1,14 +1,28 @@
-import { bearer, jsonError, normalizeHost, upstreamError } from "@/lib/server";
+import {
+  bearer,
+  fetchFailed,
+  jsonError,
+  resolveTarget,
+  upstreamError,
+  UPSTREAM_TIMEOUT_MS,
+  type ResolvedTarget,
+} from "@/lib/server";
+import type { TargetKind } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 /**
  * Verifies the blob transfer status on the TARGET environment.
- * Body: { targetHost, targetToken, blobName }
+ * Body: { targetHost, targetKind?, targetToken, blobName }
  * Returns the raw payload: { BlobState, Error, SourceName, Name }
  */
 export async function POST(req: Request) {
-  let body: { targetHost?: string; targetToken?: string; blobName?: string };
+  let body: {
+    targetHost?: string;
+    targetKind?: TargetKind;
+    targetToken?: string;
+    blobName?: string;
+  };
   try {
     body = await req.json();
   } catch {
@@ -19,17 +33,22 @@ export async function POST(req: Request) {
     return jsonError("targetHost, targetToken and blobName are required", 400);
   }
 
-  let origin: string;
+  let target: ResolvedTarget;
   try {
-    origin = normalizeHost(targetHost);
+    target = await resolveTarget(body.targetKind, targetHost);
   } catch (e) {
     return jsonError((e as Error).message, 400);
   }
 
-  const res = await fetch(
-    `${origin}/sitecore/shell/api/v3/ItemsTransfer/sources/blobs/${encodeURIComponent(blobName)}`,
-    { headers: bearer(targetToken), cache: "no-store" }
-  );
+  let res: Response;
+  try {
+    res = await target.fetch(
+      `${target.origin}/sitecore/shell/api/v3/ItemsTransfer/sources/blobs/${encodeURIComponent(blobName)}`,
+      { headers: bearer(targetToken), cache: "no-store", signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
+    );
+  } catch (e) {
+    return fetchFailed(e, "Verify blob"); // runner treats this as a retryable verify error
+  }
   if (!res.ok) return upstreamError(res, "Verify blob");
   return Response.json(await res.json());
 }

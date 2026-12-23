@@ -1,4 +1,4 @@
-import { jsonError, upstreamError } from "@/lib/server";
+import { fetchFailed, jsonError, upstreamError, UPSTREAM_TIMEOUT_MS } from "@/lib/server";
 
 export const runtime = "nodejs";
 
@@ -21,17 +21,23 @@ export async function POST(req: Request) {
     return jsonError("clientId and clientSecret are required", 400);
   }
 
-  const res = await fetch(`https://${AUTH_HOST}/oauth/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      audience: "https://api.sitecorecloud.io",
-      grant_type: "client_credentials",
-      client_id: clientId,
-      client_secret: clientSecret,
-    }),
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`https://${AUTH_HOST}/oauth/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        audience: "https://api.sitecorecloud.io",
+        grant_type: "client_credentials",
+        client_id: clientId,
+        client_secret: clientSecret,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+  } catch (e) {
+    return fetchFailed(e, "Token request");
+  }
 
   if (!res.ok) return upstreamError(res, "Token request");
 

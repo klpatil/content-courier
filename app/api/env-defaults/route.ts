@@ -1,3 +1,5 @@
+import { localTargetsEnabled } from "@/lib/localHost";
+
 export const runtime = "nodejs";
 
 /**
@@ -15,5 +17,10 @@ export async function GET() {
       clientId: process.env.TARGET_CLIENT_ID || "",
       clientSecret: process.env.TARGET_CLIENT_SECRET || "",
     },
+    // Not secret: lets the UI show the Local target option only when the server allows it.
+    localTargetsEnabled: localTargetsEnabled(),
+    // Not secret: prefill for the local container project folder (serialization route).
+    // Only exposed when local targets are enabled.
+    localProjectDir: localTargetsEnabled() ? process.env.LOCAL_PROJECT_PATH || "" : "",
   });
 }

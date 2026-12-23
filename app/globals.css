@@ -162,3 +162,125 @@ ol.steps li:last-child { border-bottom: none; }
 footer { color: var(--muted); font-size: 12px; margin-top: 30px; text-align: center; }
 footer a { color: var(--muted); }
 .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+
+/* ------------------------------------------------ bulk import + long lists */
+
+/* The `input, select` rule above does not cover textarea. */
+textarea {
+  width: 100%; padding: 8px 10px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+  font-size: 13.5px; resize: vertical; min-height: 120px;
+}
+textarea:focus { outline: none; border-color: var(--accent); }
+textarea.mono { font-family: var(--mono); font-size: 12.5px; }
+
+/* `input { width: 100% }` would stretch these across the row. */
+input[type="checkbox"], input[type="radio"] { width: auto; }
+input[type="file"] { width: auto; padding: 6px; font-size: 12.5px; }
+
+.import-panel {
+  border: 1px dashed var(--border); background: var(--panel-2);
+  border-radius: 8px; padding: 14px; margin-bottom: 14px;
+}
+.import-panel .hint { margin: 0 0 10px; }
+.import-summary { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 6px; }
+.import-problems { margin-top: 6px; }
+
+/* Scroll rather than virtualise; see CLAUDE.md. */
+.tree-list { max-height: 420px; overflow-y: auto; padding-right: 4px; }
+
+.tree-row.bad input { border-color: var(--err); }
+.tree-row.warnrow input { border-color: var(--warn); }
+/* Fifth grid child, spanning the existing .tree-row columns. */
+.row-msg {
+  grid-column: 1 / -1; font-size: 11.5px; color: var(--err); margin: -4px 0 2px;
+  word-break: break-word;
+}
+.row-msg.warn { color: var(--warn); }
+
+.bulk-bar { font-size: 12.5px; color: var(--muted); }
+.bulk-bar select { width: auto; font-size: 12.5px; padding: 5px 8px; }
+
+/* ------------------------------------------------------------ local target */
+
+/* Same look as .theme-toggle, but full-width inside the target fieldset. */
+.kind-switch-wrap { margin: 2px 0 4px; }
+.segmented {
+  display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  background: var(--panel);
+}
+.segmented button {
+  flex: 1; border: none; border-radius: 0; background: transparent;
+  padding: 6px 10px; font-size: 12.5px; color: var(--muted);
+}
+.segmented button + button { border-left: 1px solid var(--border); }
+.segmented button.on { background: var(--panel-2); color: var(--text); font-weight: 600; }
+.segmented button.on:disabled { opacity: 1; }
+.field-help { color: var(--muted); font-size: 11.5px; margin-top: 6px; }
+
+.device-box {
+  border: 1px dashed var(--border); background: var(--panel-2);
+  border-radius: 8px; padding: 12px; display: grid; gap: 8px;
+}
+.device-box .hint { margin: 0; color: var(--muted); font-size: 12.5px; }
+.device-code {
+  font-family: var(--mono); font-size: 24px; font-weight: 700; letter-spacing: 0.18em;
+  color: var(--text); user-select: all;
+}
+
+.info-note {
+  border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+  border-radius: 8px; padding: 8px 12px; font-size: 12px; margin-top: 12px;
+}
+
+ul.preflight { list-style: none; margin: 10px 0 0; padding: 0; }
+ul.preflight li {
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12.5px;
+}
+ul.preflight li:last-child { border-bottom: none; }
+.pf-icon { width: 16px; flex: none; text-align: center; font-weight: 700; }
+.pf-ok .pf-icon { color: var(--ok); }
+.pf-warn .pf-icon { color: var(--warn); }
+.pf-fail .pf-icon { color: var(--err); }
+.pf-skip .pf-icon { color: var(--muted); }
+.pf-body { min-width: 0; flex: 1; }
+.pf-label { font-weight: 600; }
+.pf-detail { color: var(--muted); word-break: break-word; }
+/* Project check reuses the preflight list look. */
+ul.preflight.project-info { margin-top: 8px; }
+
+/* Checkbox with its text on one line (labels are block + muted by default). */
+.check-label {
+  display: flex; align-items: center; gap: 8px; margin: 14px 0 0;
+  font-size: 13px; color: var(--text); cursor: pointer;
+}
+
+.field-help.relay-hint { color: var(--warn); }
+
+.preview-note { border-color: var(--warn); color: var(--warn); font-size: 13px; }
+
+/* Serialization push result counts. */
+.serialize-summary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-top: 12px;
+}
+@media (max-width: 520px) { .serialize-summary { grid-template-columns: repeat(2, 1fr); } }
+.sum-cell {
+  border: 1px solid var(--border); background: var(--panel-2);
+  border-radius: 8px; padding: 8px 10px; text-align: center;
+}
+.sum-num { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sum-label { color: var(--muted); font-size: 11.5px; }
+.sum-warn { border-color: var(--warn); color: var(--warn); }
+.sum-warn .sum-label { color: var(--warn); }
+/* Media limitation of Serialization push: shown before the run and in the result. */
+.media-limit strong, .media-warning strong { font-weight: 600; }
+.media-warning .step-detail { font-family: var(--mono); font-size: 12px; }
+.media-warning .step-detail:last-child { font-family: inherit; font-size: 12.5px; }
+.alert .err-detail { color: var(--err); margin-top: 6px; }
+
+.pf-fix {
+  margin: 4px 0 0; padding: 6px 8px; border-radius: 6px;
+  background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+  font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; word-break: break-word;
+}

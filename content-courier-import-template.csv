@@ -1,0 +1,4 @@
+ItemPath,Scope,MergeStrategy,Database,Include,Notes
+/sitecore/content/MySite/Home,ItemAndDescendants,OverrideExistingItem,master,yes,"Homepage, plus all descendants"
+/sitecore/content/MySite/Settings,SingleItem,KeepExistingItem,master,yes,Do not clobber target settings
+/sitecore/content/MySite/Legacy,SingleItem,OverrideExistingItem,master,no,Disabled row - kept for reference

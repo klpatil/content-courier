@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>RaifWriter</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Proprietary Sitecore package, restored from nuget.sitecore.com (see nuget.config).
+         Used under Sitecore's licence: never decompile it, never commit/redistribute the DLL. -->
+    <PackageReference Include="Sitecore.XmCloud.Data.ItemsTransfer" Version="1.6.1483" />
+  </ItemGroup>
+</Project>

@@ -1,8 +1,16 @@
 node_modules
 .next
 out
+# .env holds client secrets (see .env.example, which IS committed).
+.env
 .env*.local
 .vercel
 .netlify
 *.tsbuildinfo
 next-env.d.ts
+.test-build
+tools/raif-writer/bin
+tools/raif-writer/obj
+
+# Personal Claude Code settings
+.claude/settings.local.json

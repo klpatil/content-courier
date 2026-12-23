@@ -1,21 +1,31 @@
-import { bearer, jsonError, normalizeHost } from "@/lib/server";
+import { bearer, discardBody, jsonError, resolveTarget, UPSTREAM_TIMEOUT_MS, type ResolvedTarget } from "@/lib/server";
+import type { TargetKind } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 const BASE = "/sitecore/shell/api/v3/ItemsTransfer";
 
-async function tryJson(url: string, headers: HeadersInit) {
+async function tryJson(f: ResolvedTarget["fetch"], url: string, headers: HeadersInit) {
   try {
-    const res = await fetch(url, { headers, cache: "no-store" });
-    const body = res.ok ? await res.json().catch(() => null) : null;
-    return { status: res.status, body };
+    const res = await f(url, { headers, cache: "no-store", signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
+    if (!res.ok) {
+      await discardBody(res);
+      return { status: res.status, body: null };
+    }
+    return { status: res.status, body: await res.json().catch(() => null) };
   } catch {
     return { status: 0, body: null };
   }
 }
 
 export async function POST(req: Request) {
-  let body: { targetHost?: string; targetToken?: string; blobName?: string; database?: string };
+  let body: {
+    targetHost?: string;
+    targetKind?: TargetKind;
+    targetToken?: string;
+    blobName?: string;
+    database?: string;
+  };
   try {
     body = await req.json();
   } catch {
@@ -27,25 +37,25 @@ export async function POST(req: Request) {
     return jsonError("targetHost, targetToken and blobName are required", 400);
   }
 
-  let origin: string;
+  let target: ResolvedTarget;
   try {
-    origin = normalizeHost(targetHost);
+    target = await resolveTarget(body.targetKind, targetHost);
   } catch (e) {
     return jsonError((e as Error).message, 400);
   }
 
   const headers = bearer(targetToken);
-  const base = `${origin}${BASE}`;
+  const base = `${target.origin}${BASE}`;
   const blob = encodeURIComponent(blobName);
 
   const [a1, a2, a3, a4] = await Promise.all([
-    tryJson(`${base}/transfers/${blob}`, headers),
-    tryJson(
+    tryJson(target.fetch, `${base}/transfers/${blob}`, headers),
+    tryJson(target.fetch, 
       `${base}/transfers/databases/${encodeURIComponent(database)}/sources/${blob}/items?page=1&pageSize=50`,
       headers
     ),
-    tryJson(`${base}/transfers?page=1&pageSize=50`, headers),
-    tryJson(`${base}/history?page=1&pageSize=20`, headers),
+    tryJson(target.fetch, `${base}/transfers?page=1&pageSize=50`, headers),
+    tryJson(target.fetch, `${base}/history?page=1&pageSize=20`, headers),
   ]);
 
   const details = a1.body ?? null;
